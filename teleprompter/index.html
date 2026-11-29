@@ -63,6 +63,7 @@
   .cam #band{bottom:auto;border-bottom:1px solid rgba(255,255,255,.12)}
   #scroller{position:absolute;left:0;right:0;top:0;padding:0 6vw;will-change:transform}
   #text{position:relative;display:flow-root;line-height:1.45;font-weight:700;white-space:pre-wrap;word-wrap:break-word;color:#fff}
+  #text[dir=rtl], textarea[dir=rtl]{font-family:Tahoma,"Segoe UI",system-ui,sans-serif}
   .cam #text{text-shadow:0 2px 6px rgba(0,0,0,.85)}
   #text .sec{color:var(--yel);font-size:.6em;display:block;margin-top:1.2em}
   #text .p{color:#777;font-size:.55em}
@@ -72,6 +73,7 @@
   .mirror #scroller{transform:scaleX(-1)}
   #guide{position:absolute;left:0;right:0;height:3px;background:rgba(255,80,80,.6);pointer-events:none}
   #guide:before{content:"";position:absolute;left:0;top:-9px;border:10px solid transparent;border-left:14px solid rgba(255,80,80,.9);border-right:0}
+  .rtl-script #guide:before{left:auto;right:0;border-left:0;border-right:14px solid rgba(255,80,80,.9)}
   #status{position:absolute;left:12px;bottom:calc(76px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none;z-index:5}
   .pill{display:none;align-items:center;gap:8px;background:rgba(15,18,24,.88);border:1px solid rgba(255,255,255,.14);border-radius:30px;padding:6px 12px;font-size:14px;max-width:80vw}
   .pill .dot{width:10px;height:10px;border-radius:50%;background:#777;flex:none}
@@ -155,7 +157,7 @@
               <option value="zh-CN">Chinese (Mandarin)</option>
             </select></div>
         </div>
-        <p class="note" id="voiceNote">The text moves when you speak and waits when you stop. Works best in Chrome or Edge, and needs internet.</p>
+        <p class="note" id="voiceNote">The text moves when you speak and waits when you stop. Works best in Chrome or Edge on a computer, and needs internet. For Persian, pick <b>Persian</b> (it also switches automatically when the script is Persian).</p>
       </div>
 
       <div class="card" style="margin-top:14px">
@@ -264,7 +266,29 @@ Tell me in the comments: [pause] which weekday won in your notebook, [pause] and
 const ONES = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve',
   'thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
 const TENS = ['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
-const FILLERS = new Set(['um','umm','uh','uhh','erm','er','hmm','mm','ah']);
+const FILLERS = new Set(['um','umm','uh','uhh','erm','er','hmm','mm','ah',
+  // Persian hesitation sounds (keep real words like خب / یعنی out)
+  'ام','اوم','اه','اوه','اِم','اِه']);
+function hasArabic(s){ return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(s); }
+function isPersianScript(text){
+  const letters = String(text).replace(/[^\p{L}]/gu, '');
+  if (!letters) return false;
+  let ar = 0;
+  for (const ch of letters) if (hasArabic(ch)) ar++;
+  return ar / letters.length >= 0.25;
+}
+// Make Persian/Arabic letters comparable across typing and speech-to-text.
+function normArabic(t){
+  t = t.replace(/[\u200c\u200d\u200e\u200f\u00ad\u2066-\u2069]/g, ' '); // ZWNJ, ZWJ, marks → space
+  t = t.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, ''); // harakat, madda, tatweel
+  t = t.replace(/[أإآٱٲٳٵ]/g, 'ا');
+  t = t.replace(/[ةۀہھۃ]/g, 'ه');
+  t = t.replace(/[يىے]/g, 'ی').replace(/ك/g, 'ک');
+  t = t.replace(/ؤ/g, 'و').replace(/ئ/g, 'ی');
+  t = t.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  t = t.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  return t;
+}
 function numWords(n){
   if (n < 20) return ONES[n];
   if (n < 100) return TENS[Math.floor(n/10)] + (n%10 ? ' ' + ONES[n%10] : '');
@@ -286,7 +310,8 @@ function ordinalize(words){
 }
 // Text -> array of normalised word tokens. Used for BOTH the script and what the mic heard.
 function tokenize(text){
-  let t = String(text).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  let t = normArabic(String(text).toLowerCase());
+  t = t.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
   t = t.replace(/[’'`´]/g, '').replace(/(\d),(?=\d{3})/g, '$1');
   t = t.replace(/%/g, ' percent ').replace(/&/g, ' and ');
   t = t.replace(/\d+(st|nd|rd|th)(?![\p{L}])/gu, m => ' ' + ordinalize(numWords(parseInt(m, 10) % 1e6)) + ' ');
@@ -311,6 +336,12 @@ function wordSim(a, b){
   if (a === b) return 1;
   const la = a.length, lb = b.length;
   if (Math.min(la, lb) <= 2) return 0;
+  // Persian: speech often glues or drops one letter (میخواهم vs خواهم, سوال vs سوال)
+  if (hasArabic(a) && hasArabic(b)) {
+    if (la >= 3 && lb >= 3 && (a.startsWith(b) || b.startsWith(a) || a.endsWith(b) || b.endsWith(a))) return 0.85;
+    const d = lev(a, b);
+    if (d <= 1 && Math.max(la, lb) >= 3) return 0.86;
+  }
   if (Math.min(la, lb) >= 4 && (a.startsWith(b) || b.startsWith(a))) return 0.8;
   return 1 - lev(a, b) / Math.max(la, lb);
 }
@@ -380,6 +411,7 @@ for (const k of RANGES) if (saved[k] != null) $(k).value = saved[k];
 for (const k of CHECKS) if (saved[k] != null) $(k).checked = !!saved[k];
 if (saved.lang) $('lang').value = saved.lang;
 let camChoice = saved.camSel || 'user';
+let langUserSet = false;
 
 function save(){
   const o = {script:$('script').value, lang:$('lang').value, camSel:camChoice};
@@ -397,10 +429,28 @@ function labels(){
   $('camSet').classList.toggle('off', !$('camera').checked);
 }
 document.querySelectorAll('#editor input, #editor textarea, #editor select').forEach(e =>
-  e.addEventListener(e.tagName === 'SELECT' ? 'change' : 'input', () => { if (e.id === 'camSel') camChoice = e.value; labels(); save(); }));
+  e.addEventListener(e.tagName === 'SELECT' ? 'change' : 'input', () => {
+    if (e.id === 'camSel') camChoice = e.value;
+    if (e.id === 'lang') langUserSet = true;
+    labels(); save(); applyScriptDir();
+    if (e.id === 'lang') restartRecForLang();
+  }));
 labels();
-$('reset').onclick = () => { if (confirm('Replace the current text with the Episode 4 camera parts?')) { $('script').value = EP4; save(); } };
-$('clear').onclick = () => { if (confirm('Clear the script box?')) { $('script').value = ''; save(); $('script').focus(); } };
+function applyScriptDir(){
+  const fa = typeof isPersianScript === 'function' && isPersianScript($('script').value);
+  $('script').dir = fa ? 'rtl' : 'ltr';
+  $('script').style.textAlign = fa ? 'right' : 'left';
+  if ($('text')) { $('text').dir = fa ? 'rtl' : 'ltr'; $('text').style.textAlign = fa ? 'right' : ''; }
+  if ($('prompter')) $('prompter').classList.toggle('rtl-script', !!fa);
+  if (fa && !langUserSet && String($('lang').value).indexOf('fa') !== 0) {
+    const opts = [...$('lang').options];
+    const opt = opts.find(o => o.value === 'fa-IR') || opts.find(o => o.value.indexOf('fa') === 0);
+    if (opt) { $('lang').value = opt.value; save(); restartRecForLang(); }
+  }
+}
+applyScriptDir();
+$('reset').onclick = () => { if (confirm('Replace the current text with the Episode 4 camera parts?')) { $('script').value = EP4; save(); applyScriptDir(); } };
+$('clear').onclick = () => { if (confirm('Clear the script box?')) { $('script').value = ''; save(); applyScriptDir(); $('script').focus(); } };
 
 let toastTimer;
 function toast(msg, err, ms){
@@ -442,6 +492,7 @@ function render(){
   }
   $('text').innerHTML = out.join('\n');
   wordEls = Array.from($('text').querySelectorAll('.w'));
+  applyScriptDir();
 }
 
 // ---- prompter state ----
@@ -565,7 +616,21 @@ function makeRec(){
     } else if (er === 'audio-capture') {
       micUI('wait', 'No microphone found, retrying…'); backoff = Math.min(5000, backoff * 2);
     } else if (er === 'language-not-supported') {
-      micWanted = false; voiceFallback('That language isn\'t supported for voice follow here. Scrolling at normal speed.');
+      const cur = r.lang || $('lang').value || '';
+      const next = cur === 'fa-IR' ? 'fa' : (cur === 'fa' ? 'fa-IR' : '');
+      if (next && !r._langTried) {
+        r._langTried = true;
+        micUI('wait', 'Trying Persian again…');
+        try { r.abort(); } catch (e2) {}
+        rec = null;
+        $('lang').value = next; save();
+        if (micWanted) setTimeout(() => { if (micWanted && voiceOn) micStart(); }, 400);
+      } else {
+        micWanted = false;
+        voiceFallback(String(cur).indexOf('fa') === 0
+          ? 'This browser could not start Persian voice follow. Try Chrome or Edge on a computer, keep internet on, and allow the mic. On iPhone, Safari often cannot follow Persian. Scrolling at normal speed for now.'
+          : 'That language isn\'t supported for voice follow here. Scrolling at normal speed.');
+      }
     } // 'no-speech' and 'aborted' just restart via onend
   };
   r.onend = () => {
@@ -576,9 +641,18 @@ function makeRec(){
   };
   return r;
 }
+function restartRecForLang(){
+  if (!rec) return;
+  const want = micWanted;
+  try { rec.abort(); } catch (e) {}
+  rec = null;
+  if (want && voiceOn) micStart();
+}
 function micStart(){
   if (!SR || !voiceOn) return;
   micWanted = true;
+  const wantLang = $('lang').value || 'en-US';
+  if (rec && rec.lang !== wantLang) { try { rec.abort(); } catch (e) {} rec = null; }
   if (!rec) rec = makeRec();
   micUI('wait', 'Starting mic…');
   try { rec.start(); } catch (e) { /* already running */ }
