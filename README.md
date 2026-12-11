@@ -56,6 +56,7 @@ This repo has the **notebooks from my YouTube series "Hire-Ready Data Science"**
 ## Free tools
 
 - **[Smart Teleprompter](https://isajafari1989.github.io/Data-Science-With-Isa/teleprompter/)** — a free browser teleprompter. Paste a script, and read it on your phone or laptop (speed, size, mirror, voice-follow, and camera recording). [How it works](teleprompter/README.md).
+- **[Voice Coach](https://isajafari1989.github.io/Data-Science-With-Isa/voice-coach/)** — a free, private singing practice in the browser. It finds your vocal range and builds a short daily routine. The microphone stays on your device. [How it works](voice-coach/README.md).
 
 ---
 
