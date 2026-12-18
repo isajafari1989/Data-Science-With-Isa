@@ -17,6 +17,7 @@ This repo has the **notebooks from my YouTube series "Hire-Ready Data Science"**
 | 2 | The Only Beginner Stack You Need: Python, Jupyter, pandas & Git | – | [Watch](https://youtu.be/aBTfaj0zsuU) |
 | 3 | Your First Real Dataset (Restaurant Bills) | [03-first-dataset.ipynb](03-first-dataset.ipynb) | [Watch](https://youtu.be/NQGmLdpUlMA) |
 | 4 | Make Messy Data Feel Manageable (Flower Gift Sales) | [04-messy-data.ipynb](04-messy-data.ipynb) | – |
+| 5 | Ask Better Questions (Flower Gift Sales) | [05-better-questions.ipynb](05-better-questions.ipynb) | – |
 
 ---
 
@@ -53,6 +54,28 @@ This repo has the **notebooks from my YouTube series "Hire-Ready Data Science"**
 
 ---
 
+## Episode 5: Ask Better Questions
+
+**The vague ask:** "How is the flower-gift business doing?"
+
+A vague question can't be answered with data, so we turn it into **four sharp questions**, each with a clear metric. Then we check our own labels.
+
+**Data:** the same flower-gift file as Episode 4, loaded from the pinned copy (tag `ep4-data-v1`). See [data/README.md](data/README.md).
+
+**What you'll practise:**
+- Turning one invoice row into one order with `groupby("InvoiceNo")`
+- Mean vs median, and why a few big orders pull the mean up
+- Spread: standard deviation, quartiles and the IQR, and the IQR rule for outliers
+- A histogram of order values, and a stacked bar chart of big orders vs their share of revenue
+- Revenue by product and by country, as shares in percent
+- Checking a keyword label with `str.extract`, and labelling a sample by hand
+
+**Result:** a typical order is about £25 (median £25.06), while the mean is £51.86. The 797 big orders (8.8%) bring 46.8% of the revenue. The top 10 of 352 products bring 35%, and the UK brings 88.3%. In the top 10, about 25% of the revenue comes from products that aren't flower gifts.
+
+**Charts:** [order_values.png](order_values.png) and [big_orders_share.png](big_orders_share.png). Both are also saved inside the notebook outputs.
+
+---
+
 ## Free tools
 
 - **[Smart Teleprompter](https://isajafari1989.github.io/Data-Science-With-Isa/teleprompter/)** — a free browser teleprompter. Paste a script, and read it on your phone or laptop (speed, size, mirror, voice-follow, and camera recording). [How it works](teleprompter/README.md).
@@ -69,7 +92,7 @@ This repo has the **notebooks from my YouTube series "Hire-Ready Data Science"**
    ```
 3. Download or clone this repo, open the notebook in Jupyter, and run the cells from top to bottom.
 
-Episode 3 needs no data file: seaborn downloads the example dataset for you. Episode 4 loads its data from this repo with one line (internet needed). To match my Episode 4 numbers exactly, use `pip install pandas==3.0.6 matplotlib==3.11.2`.
+Episode 3 needs no data file: seaborn downloads the example dataset for you. Episodes 4 and 5 load their data from this repo with one line (internet needed). To match my Episode 4 and 5 numbers exactly, use `pip install pandas==3.0.6 matplotlib==3.11.2`.
 
 ---
 
